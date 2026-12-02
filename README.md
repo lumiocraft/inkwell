@@ -1,0 +1,70 @@
+# inkwell
+
+Notes that are plain markdown files in a folder you own. Instant search, `[[backlinks]]`, a saved version of every change, and a save that cannot half-write a file. No cloud, no account, no network calls. One small program.
+
+![Writing a note: the list on the left, the markdown in the middle, the notes that link here on the right](docs/1-write.png)
+
+## What it does
+
+- **Your files stay yours.** Each note is a normal `.md` file. Open the folder in any editor, sync it with any tool, put it in git. inkwell picks up outside edits on the next look.
+- **Search as you type.** Every word you type must match; titles and file names rank first. The index lives in memory and rebuilds from the folder in a blink.
+- **Backlinks.** Write `[[Garden]]` in a note and the Garden note lists it under Backlinks. Links ignore case and accept `[[name|label]]`. A link to a note that does not exist yet shows in red; click it to create the note.
+- **History.** Before a save replaces a file, the old text is kept in `.inkwell/history/`. Pick a version in the History tab to read it and restore it. The newest 200 versions per note are kept.
+- **It does not lose data.** See the list below.
+
+![Search results with matches highlighted](docs/2-search.png)
+
+## How it protects your text
+
+- Saves go to a temp file in the same folder, are flushed to disk, then renamed over the note. A crash leaves either the old file or the new one, never half of each.
+- The previous version is copied into history before it is replaced. If that copy fails, the save is refused and the note is untouched.
+- If the file changed on disk after you opened it (another editor, a sync tool), inkwell refuses to overwrite it and offers three choices: keep both (your text goes to a "conflict copy" note), overwrite with yours (the disk version stays in History), or load the disk version (your text goes to an "unsaved copy" note).
+- Delete moves the file to `.inkwell/trash/`. Nothing is erased.
+- The editor saves 0.7 seconds after you stop typing, on Ctrl+S, when you switch notes and when you close the tab.
+- The server only answers `localhost`, `127.0.0.1` and `::1`, and refuses writes that come from another web page.
+
+![The History tab showing an older version of a note](docs/3-history.png)
+
+## Run it
+
+You need [Go](https://go.dev/dl/) 1.22 or newer.
+
+```sh
+git clone https://github.com/lumiocraft/inkwell.git
+cd inkwell
+go run . -dir ~/notes -open
+```
+
+Or build a single program: `go build -o inkwell .` (add `GOOS=windows` for `inkwell.exe`).
+
+| Option | Default | |
+| --- | --- | --- |
+| `-dir` | `notes` | Folder with your `.md` files. Created if missing. Sub-folders work: `ideas/garden`. |
+| `-addr` | `127.0.0.1:8484` | Where to listen. Keep it on localhost. |
+| `-open` | off | Open the app in your browser. |
+
+Keys: `Ctrl+K` search, `Ctrl+S` save now.
+
+## Markdown
+
+Headings (`#`, `##`, `###`), **bold**, *italic*, `code`, fenced code blocks, lists, quotes, rules, `[links](https://example.com)` and `[[note links]]`. HTML in notes is shown as text, never run.
+
+## Layout
+
+```
+store.go     notes on disk, index, search, backlinks, history, atomic save
+server.go    local JSON API and the embedded web app
+web/         the app (plain HTML, CSS and JavaScript, no build step)
+*_test.go    tests for saving, conflicts, history, trash, search, backlinks, the API
+```
+
+## Known limits
+
+- It is a local web app, not a native window. Open it in your browser.
+- Search is a plain word match, not fuzzy and not full-text ranking. It is fast for thousands of notes; it has not been tried on hundreds of thousands.
+- The screenshots are real pages of the running app rendered by headless Chrome against a demo folder. The interactive parts (typing, autosave, the conflict buttons) are covered by the Go tests for the server side, but no automated browser test types into the editor yet.
+- No images, tables or sync features. Use any sync tool on the folder; conflicts are handled as described above.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

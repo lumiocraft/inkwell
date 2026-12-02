@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>inkwell</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand">inkwell</div>
+    <div class="searchbar">
+      <input id="q" type="search" placeholder="Search notes (Ctrl+K)" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="newbar">
+      <button id="new" type="button">New note</button>
+      <form id="newform" hidden><input id="newname" placeholder="name, e.g. ideas/garden" autocomplete="off" spellcheck="false"></form>
+    </div>
+    <ul id="list" class="list"></ul>
+    <div id="count" class="muted small"></div>
+  </aside>
+  <main id="main">
+    <div id="banner" class="banner" hidden></div>
+    <header id="bar">
+      <div id="title" class="title">No note open</div>
+      <div class="actions">
+        <span id="status" class="status muted small"></span>
+        <button id="toggle" type="button" title="Switch between editing and reading">Preview</button>
+        <button id="del" type="button" class="danger" title="Moves the file to .inkwell/trash">Delete</button>
+      </div>
+    </header>
+    <textarea id="editor" spellcheck="true" placeholder="Pick a note on the left, or make a new one. Link notes with [[note name]]." disabled></textarea>
+    <article id="preview" class="preview" hidden></article>
+  </main>
+  <aside id="right">
+    <div class="tabs">
+      <button id="tab-links" type="button" class="tab on">Backlinks</button>
+      <button id="tab-hist" type="button" class="tab">History</button>
+    </div>
+    <div id="panel-links"><ul id="links" class="list"></ul></div>
+    <div id="panel-hist" hidden>
+      <ul id="hist" class="list"></ul>
+      <div id="histview" hidden>
+        <div class="muted small" id="histwhen"></div>
+        <button id="restore" type="button">Restore this version</button>
+        <pre id="histtext"></pre>
+      </div>
+    </div>
+  </aside>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

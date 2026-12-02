@@ -71,3 +71,7 @@ tests/       lib.test.js (page helpers) and e2e.js (real Chrome: autosave, confl
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+---
+
+Made by Lumiocraft - https://github.com/lumiocraft

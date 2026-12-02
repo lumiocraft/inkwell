@@ -27,8 +27,14 @@ async function main() {
   await until(() => fetch(APP + "/api/notes").then((r) => r.ok), "server");
   for (const n of ["a", "b"]) await api("/api/note?name=" + n, { method: "PUT", body: JSON.stringify({ body: "# " + n + "\n\nstart\n", base: "" }) });
 
-  procs.push(spawn(CHROME, ["--headless=new", "--no-sandbox", "--disable-gpu", "--remote-debugging-port=" + DBG, "--user-data-dir=" + prof, "about:blank"], { stdio: "ignore" }));
-  const target = await until(async () => (await (await fetch("http://127.0.0.1:" + DBG + "/json/list")).json()).find((t) => t.type === "page"), "chrome");
+  procs.push(spawn(CHROME, ["--headless=new", "--no-sandbox", "--disable-gpu", "--remote-debugging-port=" + DBG, "--user-data-dir=" + prof, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] }));
+  let chromeErr = "";
+  procs[procs.length - 1].stderr.on("data", (d) => { chromeErr += d; });
+  procs[procs.length - 1].on("error", (e) => { chromeErr += String(e); });
+  let target;
+  try {
+    target = await until(async () => (await (await fetch("http://127.0.0.1:" + DBG + "/json/list")).json()).find((t) => t.type === "page"), "chrome", 30000);
+  } catch (e) { console.error("chrome stderr:\n" + chromeErr.slice(-2000)); throw e; }
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let id = 0; const pending = new Map();

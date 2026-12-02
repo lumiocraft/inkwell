@@ -62,6 +62,7 @@ type Store struct {
 	root  string
 	mu    sync.Mutex
 	notes map[string]*Note
+	rmap  map[string]string // lowercase name, title or basename -> note name; nil when stale
 }
 
 func NewStore(root string) (*Store, error) {
@@ -83,7 +84,7 @@ func CleanName(name string) (string, error) {
 		return "", ErrBadName
 	}
 	for _, part := range strings.Split(name, "/") {
-		if part == "" || strings.HasPrefix(part, ".") || strings.TrimSpace(part) != part {
+		if part == "" || strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".") || strings.TrimSpace(part) != part || reservedName(part) {
 			return "", ErrBadName
 		}
 		for _, r := range part {
@@ -93,6 +94,18 @@ func CleanName(name string) (string, error) {
 		}
 	}
 	return name, nil
+}
+
+var reservedRe = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])$`)
+
+// reservedName reports Windows device names such as CON or COM1, with or
+// without an extension, which cannot be used as file names there.
+func reservedName(part string) bool {
+	base := part
+	if i := strings.Index(base, "."); i >= 0 {
+		base = base[:i]
+	}
+	return reservedRe.MatchString(strings.TrimSpace(base))
 }
 
 func (s *Store) path(name string) string {
@@ -156,11 +169,13 @@ func (s *Store) Refresh() error {
 			return nil
 		}
 		s.notes[name] = index(name, string(b), info.ModTime(), info.Size())
+		s.rmap = nil
 		return nil
 	})
 	for name := range s.notes {
 		if !seen[name] {
 			delete(s.notes, name)
+			s.rmap = nil
 		}
 	}
 	return err
@@ -250,6 +265,7 @@ func (s *Store) Save(name, body, baseHash string) (string, error) {
 	}
 	if info, err := os.Stat(p); err == nil {
 		s.notes[name] = index(name, body, info.ModTime(), info.Size())
+		s.rmap = nil
 	}
 	return Hash([]byte(body)), nil
 }
@@ -387,23 +403,40 @@ func (s *Store) Delete(name string) error {
 		return err
 	}
 	delete(s.notes, name)
+	s.rmap = nil
 	return nil
 }
 
+// resolve maps a link target to a note name. Exact names win over titles,
+// titles over base names; ties go to the alphabetically first note. The map
+// is built once and reused until a note is added, changed or removed.
 func (s *Store) resolve(target string) string {
-	t := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(target), ".md"))
-	for name, n := range s.notes {
-		ln := strings.ToLower(name)
-		if ln == t || strings.ToLower(n.Title) == t {
-			return name
+	if s.rmap == nil {
+		names := make([]string, 0, len(s.notes))
+		for name := range s.notes {
+			names = append(names, name)
 		}
-	}
-	for name := range s.notes {
-		if i := strings.LastIndex(name, "/"); i >= 0 && strings.ToLower(name[i+1:]) == t {
-			return name
+		sort.Strings(names)
+		m := make(map[string]string, len(names)*3)
+		add := func(k, name string) {
+			if _, ok := m[k]; !ok {
+				m[k] = name
+			}
 		}
+		for _, name := range names {
+			add(strings.ToLower(name), name)
+		}
+		for _, name := range names {
+			add(strings.ToLower(s.notes[name].Title), name)
+		}
+		for _, name := range names {
+			if i := strings.LastIndex(name, "/"); i >= 0 {
+				add(strings.ToLower(name[i+1:]), name)
+			}
+		}
+		s.rmap = m
 	}
-	return ""
+	return s.rmap[strings.ToLower(strings.TrimSuffix(strings.TrimSpace(target), ".md"))]
 }
 
 // Backlinks lists notes that link to name with [[name]].

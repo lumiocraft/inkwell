@@ -16,7 +16,15 @@ jobs:
           go-version: "1.22"
       - run: go vet ./...
       - run: go test -race ./...
-      - run: go build -o inkwell-bin .
+      - run: go build -ldflags "-X main.version=ci" -o inkwell-bin .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Unit tests for the page scripts
+        run: node --test tests/lib.test.js
+      - name: Browser test (conflict, note switch, autosave)
+        if: runner.os == 'Linux'
+        run: INKWELL_BIN=./inkwell-bin node tests/e2e.js
       - name: Start the app and fetch the page
         shell: bash
         run: |

@@ -1,6 +1,6 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-const st = { name: null, hash: "", clean: "", view: "edit", tab: "links", saving: null, timer: null, histBody: null, isNew: false };
+const st = { conflicted: false, name: null, hash: "", clean: "", view: "edit", tab: "links", saving: null, timer: null, histBody: null, isNew: false };
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
@@ -10,7 +10,6 @@ async function api(path, opts) {
   return data;
 }
 
-function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 function ago(t) {
   const d = new Date(t), s = (Date.now() - d) / 1000;
   if (s < 60) return "just now";
@@ -19,44 +18,6 @@ function ago(t) {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 function stamp(t) { return new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
-
-/* ---- small, safe markdown ---- */
-function inline(s) {
-  const codes = [];
-  s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return "\u0000" + (codes.length - 1) + "\u0000"; });
-  s = esc(s);
-  s = s.replace(/\[\[([^\]|#\n]+?)(?:[|#][^\]\n]*)?\]\]/g, (_, t) => '<a href="#" class="wiki" data-wiki="' + t.trim() + '">' + t.trim() + "</a>");
-  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<em>$2</em>");
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => "<code>" + esc(codes[+i]) + "</code>");
-}
-function md(src) {
-  const lines = src.replace(/\r\n?/g, "\n").split("\n");
-  const out = []; let list = null, para = [], code = null;
-  const flushP = () => { if (para.length) { out.push("<p>" + inline(para.join(" ")) + "</p>"); para = []; } };
-  const flushL = () => { if (list) { out.push("</" + list + ">"); list = null; } };
-  for (const line of lines) {
-    if (code !== null) {
-      if (/^```/.test(line)) { out.push("<pre><code>" + esc(code.join("\n")) + "</code></pre>"); code = null; } else code.push(line);
-      continue;
-    }
-    if (/^```/.test(line)) { flushP(); flushL(); code = []; continue; }
-    let m;
-    if ((m = /^(#{1,3})\s+(.*)$/.exec(line))) { flushP(); flushL(); out.push("<h" + m[1].length + ">" + inline(m[2]) + "</h" + m[1].length + ">"); continue; }
-    if (/^(-{3,}|\*{3,})\s*$/.test(line)) { flushP(); flushL(); out.push("<hr>"); continue; }
-    if ((m = /^>\s?(.*)$/.exec(line))) { flushP(); flushL(); out.push("<blockquote>" + inline(m[1]) + "</blockquote>"); continue; }
-    if ((m = /^\s*([-*]|\d+\.)\s+(.*)$/.exec(line))) {
-      flushP(); const kind = /\d/.test(m[1]) ? "ol" : "ul";
-      if (list !== kind) { flushL(); out.push("<" + kind + ">"); list = kind; }
-      out.push("<li>" + inline(m[2]) + "</li>"); continue;
-    }
-    if (line.trim() === "") { flushP(); flushL(); continue; }
-    flushL(); para.push(line.trim());
-  }
-  if (code !== null) out.push("<pre><code>" + esc(code.join("\n")) + "</code></pre>");
-  flushP(); flushL();
-  return out.join("\n");
-}
 
 /* ---- status and banner ---- */
 function status(text, cls) { const e = $("status"); e.textContent = text; e.className = "status small " + (cls || "muted"); }
@@ -87,37 +48,32 @@ async function refreshList() {
     ul.appendChild(li);
   }
 }
-function highlight(text, terms) {
-  let s = esc(text);
-  for (const t of terms) { if (t.length > 0) s = s.replace(new RegExp("(" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>"); }
-  return s;
-}
-
 /* ---- opening and saving ---- */
 async function openNote(name) {
-  await flush();
-  banner(null);
+  if (!(await flush())) return false; // unsaved text stays put, banner stays up
+  banner(null); st.conflicted = false;
   try {
     const n = await api("/api/note?name=" + encodeURIComponent(name));
     st.name = name; st.hash = n.hash; st.clean = n.body; st.isNew = false;
     $("editor").value = n.body;
-  } catch (e) { status(e.message, "bad"); return; }
+  } catch (e) { status(e.message, "bad"); return false; }
   $("editor").disabled = false;
   $("title").textContent = name;
   status("Saved", "ok");
   setView(st.view);
   loadSide();
   refreshList();
+  return true;
 }
 async function createNote(name) {
   name = name.trim().replace(/\.md$/i, "");
   if (!name) return;
-  await flush();
+  if (!(await flush())) return;
   try {
     const hash = await api("/api/note?name=" + encodeURIComponent(name), { method: "PUT", body: JSON.stringify({ body: "# " + name.split("/").pop() + "\n\n", base: "" }) });
     st.name = name; st.hash = hash.hash; st.clean = "# " + name.split("/").pop() + "\n\n";
     $("editor").value = st.clean; $("editor").disabled = false; $("title").textContent = name;
-    banner(null); setView("edit"); $("editor").focus(); $("editor").setSelectionRange(st.clean.length, st.clean.length);
+    banner(null); st.conflicted = false; setView("edit"); $("editor").focus(); $("editor").setSelectionRange(st.clean.length, st.clean.length);
     status("Saved", "ok"); refreshList(); loadSide();
   } catch (e) {
     if (e.status === 409) { await openNote(name); return; }
@@ -131,7 +87,7 @@ function scheduleSave() {
   clearTimeout(st.timer);
   st.timer = setTimeout(save, 700);
 }
-async function flush() { clearTimeout(st.timer); if (dirty()) await save(); }
+async function flush() { clearTimeout(st.timer); if (dirty()) await save(); return !dirty(); }
 async function save() {
   clearTimeout(st.timer);
   if (st.saving) { await st.saving; }
@@ -140,29 +96,46 @@ async function save() {
   st.saving = (async () => {
     try {
       const r = await api("/api/note?name=" + encodeURIComponent(name), { method: "PUT", body: JSON.stringify({ body, base: st.hash }) });
-      if (st.name === name) { st.hash = r.hash; st.clean = body; status($("editor").value === body ? "Saved " + new Date().toLocaleTimeString() : "Unsaved…", $("editor").value === body ? "ok" : ""); }
+      if (st.name === name) { st.conflicted = false; st.hash = r.hash; st.clean = body; status($("editor").value === body ? "Saved " + new Date().toLocaleTimeString() : "Unsaved…", $("editor").value === body ? "ok" : ""); }
       refreshList(); loadSide();
     } catch (e) {
-      if (e.status === 409) conflict(name, body); else status("Not saved: " + e.message, "bad");
+      if (e.status === 409) conflict(name, body);
+      else {
+        status("Not saved: " + e.message, "bad");
+        banner('Could not save this note. Your text is still in the editor and nothing was lost. <button id="retry">Try again</button>');
+        $("retry").onclick = () => { banner(null); save(); };
+      }
     }
   })();
   await st.saving; st.saving = null;
 }
+function localStamp() {
+  const d = new Date(), p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + "." + p(d.getMinutes()) + "." + p(d.getSeconds());
+}
+async function saveCopy(name, label, body) {
+  for (let n = 1; n < 20; n++) {
+    const copy = name + " (" + label + " " + localStamp() + (n > 1 ? " " + n : "") + ")";
+    try { await api("/api/note?name=" + encodeURIComponent(copy), { method: "PUT", body: JSON.stringify({ body, base: "" }) }); return copy; }
+    catch (e) { if (e.status !== 409) throw e; }
+  }
+  throw new Error("could not name a copy");
+}
 function conflict(name, mine) {
+  st.conflicted = true;
   status("Not saved: file changed on disk", "bad");
   banner('This note was changed outside inkwell. Your text is safe in the editor. <button id="c-copy">Keep both</button> <button id="c-mine">Overwrite with mine</button> <button id="c-disk">Load the disk version</button>');
+  const fail = (e) => status("Could not do that: " + e.message, "bad");
   $("c-copy").onclick = async () => {
-    const copy = name + " (conflict copy " + new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "-") + ")";
-    await api("/api/note?name=" + encodeURIComponent(copy), { method: "PUT", body: JSON.stringify({ body: mine, base: "" }) });
+    try { await saveCopy(name, "conflict copy", mine); } catch (e) { fail(e); return; }
     st.clean = mine; await openNote(name);
   };
   $("c-mine").onclick = async () => {
-    const disk = await api("/api/note?name=" + encodeURIComponent(name));
-    st.hash = disk.hash; banner(null); await save();
+    try { const disk = await api("/api/note?name=" + encodeURIComponent(name)); st.hash = disk.hash; } catch (e) { fail(e); return; }
+    banner(null); await save();
   };
   $("c-disk").onclick = async () => {
-    const copy = name + " (unsaved copy " + Date.now() + ")";
-    await api("/api/note?name=" + encodeURIComponent(copy), { method: "PUT", body: JSON.stringify({ body: mine, base: "" }) });
+    try { await saveCopy(name, "unsaved copy", mine); } catch (e) { fail(e); return; }
     st.clean = mine; await openNote(name);
   };
 }
@@ -233,9 +206,9 @@ $("tab-links").addEventListener("click", () => setTab("links"));
 $("tab-hist").addEventListener("click", () => setTab("hist"));
 $("del").addEventListener("click", async () => {
   if (!st.name || !confirm('Move "' + st.name + '" to .inkwell/trash? The file is kept, not erased.')) return;
-  await flush();
+  if (!(await flush())) return;
   try { await api("/api/note?name=" + encodeURIComponent(st.name), { method: "DELETE" }); } catch (e) { status(e.message, "bad"); return; }
-  st.name = null; $("editor").value = ""; $("editor").disabled = true; $("title").textContent = "No note open"; status("Moved to .inkwell/trash");
+  st.name = null; banner(null); $("editor").value = ""; $("editor").disabled = true; $("title").textContent = "No note open"; status("Moved to .inkwell/trash");
   $("links").textContent = ""; $("hist").textContent = ""; refreshList();
 });
 $("new").addEventListener("click", () => { $("newform").hidden = false; $("new").hidden = true; $("newname").focus(); });
@@ -249,7 +222,10 @@ document.addEventListener("keydown", (e) => {
 });
 window.addEventListener("beforeunload", (e) => { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
 window.addEventListener("pagehide", () => {
-  if (dirty()) fetch("/api/note?name=" + encodeURIComponent(st.name), { method: "PUT", keepalive: true, body: JSON.stringify({ body: $("editor").value, base: st.hash }) });
+  if (!dirty()) return;
+  // After a conflict the disk copy must not be overwritten: keep the text as a separate note.
+  const name = st.conflicted ? st.name + " (conflict copy " + localStamp() + ")" : st.name;
+  fetch("/api/note?name=" + encodeURIComponent(name), { method: "PUT", keepalive: true, body: JSON.stringify({ body: $("editor").value, base: st.conflicted ? "" : st.hash }) });
 });
 window.addEventListener("focus", () => { refreshList(); if (st.name) loadSide(); });
 
@@ -267,7 +243,13 @@ async function apply() {
   if (h.q !== null && h.q !== $("q").value) { $("q").value = h.q; }
   if (h.tab) setTab(h.tab);
   if (h.view) { st.view = h.view; }
-  if (h.note && h.note !== st.name) await openNote(h.note); else { setView(st.view); await refreshList(); }
+  if (h.note && h.note !== st.name) {
+    if (!(await openNote(h.note)) && st.name) { // refused: keep the address bar on the note that is still open
+      const p = new URLSearchParams(); p.set("note", st.name); if (st.view) p.set("view", st.view); if (st.tab) p.set("tab", st.tab);
+      history.replaceState(null, "", "#" + p.toString());
+      return;
+    }
+  } else { setView(st.view); await refreshList(); }
   if (h.ver !== null && h.ver !== undefined) { const vs = await api("/api/history?name=" + encodeURIComponent(st.name)); const i = +h.ver; if (vs[i]) showVersion(vs[i]); }
 }
 window.addEventListener("hashchange", apply);

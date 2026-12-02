@@ -28,9 +28,9 @@ button:hover { border-color: var(--accent); }
 #new { width: 100%; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 button.danger:hover { border-color: var(--danger); color: var(--danger); }
 .list { list-style: none; margin: 0; padding: 4px 6px; overflow: auto; flex: 1; }
-.list li { padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.list li { padding: 7px 10px; border-radius: 6px; cursor: pointer; border-left: 3px solid transparent; }
 .list li:hover { background: var(--raised); }
-.list li.on { background: var(--raised); box-shadow: inset 3px 0 0 var(--accent); }
+.list li.on { background: var(--raised); border-left-color: var(--accent); }
 .list .t { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .list .s { display: block; color: var(--muted); font-size: 13px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .muted { color: var(--muted); }
@@ -56,8 +56,8 @@ button.danger:hover { border-color: var(--danger); color: var(--danger); }
 .banner { background: var(--danger); color: #1c1917; padding: 10px 20px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-weight: 600; }
 .banner button { background: var(--bg); color: var(--text); }
 .tabs { display: flex; border-bottom: 1px solid var(--line); }
-.tab { flex: 1; border: 0; border-radius: 0; background: none; padding: 12px; color: var(--muted); }
-.tab.on { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.tab { flex: 1; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 12px; color: var(--muted); }
+.tab.on { color: var(--accent); border-bottom-color: var(--accent); }
 #panel-links, #panel-hist { padding: 6px; }
 #histview { padding: 10px; }
 #histview button { margin: 6px 0 10px; }

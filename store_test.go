@@ -2,10 +2,12 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func newStore(t *testing.T) *Store {
@@ -25,7 +27,7 @@ func TestCleanName(t *testing.T) {
 			t.Errorf("CleanName(%q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
-	for _, bad := range []string{"", "../x", "a/../b", "/abs", ".hidden", "a/.inkwell/b", "a//b", "bad|name", "a\x00b", ".inkwell/history/x"} {
+	for _, bad := range []string{"", "../x", "a/../b", "/abs", ".hidden", "a/.inkwell/b", "a//b", "bad|name", "a\x00b", ".inkwell/history/x", "CON", "nul.txt", "a/COM1", "lpt9", "trail.", "a/b.", "x/aux.md"} {
 		if _, err := CleanName(bad); err == nil {
 			t.Errorf("CleanName(%q) accepted", bad)
 		}
@@ -199,5 +201,39 @@ func TestTooBig(t *testing.T) {
 	s := newStore(t)
 	if _, err := s.Save("big", strings.Repeat("x", maxNoteSize+1), ""); !errors.Is(err, ErrTooBig) {
 		t.Fatal(err)
+	}
+}
+
+func TestResolveIsDeterministicAndFast(t *testing.T) {
+	s := newStore(t)
+	s.Save("b/same", "# Shared\n", "")
+	s.Save("a/same", "# Shared\n", "")
+	s.Save("shared", "no heading", "")
+	if got := s.Resolve("shared"); got != "shared" {
+		t.Fatalf("exact name must win, got %q", got)
+	}
+	if got := s.Resolve("same"); got != "a/same" {
+		t.Fatalf("basename tie must go to the first name, got %q", got)
+	}
+	s.Delete("shared")
+	if got := s.Resolve("Shared"); got != "a/same" {
+		t.Fatalf("title tie, got %q", got)
+	}
+}
+
+func TestBacklinksManyNotes(t *testing.T) {
+	s := newStore(t)
+	for i := 0; i < 3000; i++ {
+		body := fmt.Sprintf("# Note %d\n[[Note %d]] [[Note %d]] [[hub]]\n", i, (i+1)%3000, (i+7)%3000)
+		os.WriteFile(filepath.Join(s.root, fmt.Sprintf("n%04d.md", i)), []byte(body), 0o644)
+	}
+	s.Save("hub", "# hub\n", "")
+	start := time.Now()
+	got := s.Backlinks("hub")
+	if len(got) != 3000 {
+		t.Fatalf("got %d backlinks", len(got))
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("backlinks took %v", d)
 	}
 }

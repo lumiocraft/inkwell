@@ -17,7 +17,7 @@ function ago(t) {
   if (s < 86400) return Math.floor(s / 3600) + " h ago";
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
-function stamp(t) { return new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
+function stamp(t) { return new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: false }); }
 
 /* ---- status and banner ---- */
 function status(text, cls) { const e = $("status"); e.textContent = text; e.className = "status small " + (cls || "muted"); }

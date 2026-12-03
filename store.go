@@ -539,9 +539,12 @@ func (s *Store) snippet(name, term string) string {
 	for end < len(text) && !isRuneStart(text[end]) {
 		end++
 	}
-	return strings.Join(strings.Fields(snipClean.Replace(text[start:end])), " ")
+	chunk := wikiAlias.ReplaceAllString(text[start:end], "$1")
+	return strings.Join(strings.Fields(snipClean.Replace(chunk)), " ")
 }
 
-var snipClean = strings.NewReplacer("[[", "", "]]", "", "**", "", "# ", "", "> ", "")
+var wikiAlias = regexp.MustCompile(`\[\[[^\]\|\n]+\|([^\]\n]+)\]\]`)
+
+var snipClean = strings.NewReplacer("[[", "", "]]", "", "**", "", "# ", "", "> ", "", "|", " ")
 
 func isRuneStart(b byte) bool { return b&0xC0 != 0x80 }

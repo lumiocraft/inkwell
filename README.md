@@ -6,7 +6,9 @@ Notes that are plain markdown files in a folder you own. Instant search, `[[back
 
 ## Start here on Windows
 
-There is no ready-made download yet, so this is the build-once route. It takes about a minute and needs Go installed ([go.dev/dl](https://go.dev/dl/), the Windows installer).
+Download `inkwell-0.1.1-windows-amd64.zip` from the [latest release](https://github.com/lumiocraft/inkwell/releases/latest), unzip it and double-click `inkwell.exe`. No Go needed.
+
+Or build it once from source, which takes about a minute and needs Go installed ([go.dev/dl](https://go.dev/dl/), the Windows installer):
 
 1. On the repository page, click the green **Code** button, then **Download ZIP**.
 2. Right-click the ZIP and choose **Extract All**. You get a folder named `inkwell-main`.

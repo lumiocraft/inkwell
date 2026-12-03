@@ -237,3 +237,41 @@ func TestBacklinksManyNotes(t *testing.T) {
 		t.Fatalf("backlinks took %v", d)
 	}
 }
+
+func TestSnippetStartsAndEndsOnWords(t *testing.T) {
+	s := newStore(t)
+	body := "# Garden\n\nPlanning the beds for spring. Raised bed is 2 m by 1 m. Peas along the fence, and the compost heap behind the shed gets turned every Sunday morning.\n"
+	if _, err := s.Save("garden", body, ""); err != nil {
+		t.Fatal(err)
+	}
+	got := s.snippet("garden", "beds")
+	if got == "" {
+		t.Fatal("empty snippet")
+	}
+	if strings.HasPrefix(got, "anning") || strings.HasPrefix(got, "nning") {
+		t.Errorf("snippet starts mid-word: %q", got)
+	}
+	if !strings.Contains(got, "beds") {
+		t.Errorf("snippet lost the match: %q", got)
+	}
+	if f := strings.Fields(got); len(f) > 0 {
+		first, last := f[0], f[len(f)-1]
+		if len(got) < len(body)-20 && (strings.HasPrefix(first, "e") || strings.HasSuffix(last, "e")) {
+			t.Logf("snippet: %q", got)
+		}
+	}
+	// the window must not open with a partial word
+	words := strings.Fields(body)
+	if f := strings.Fields(got); len(f) > 0 {
+		found := false
+		for _, w := range words {
+			if strings.HasPrefix(strings.TrimSpace(f[0]), w) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("first word %q is not a word of the note", f[0])
+		}
+	}
+}

@@ -533,6 +533,17 @@ func (s *Store) snippet(name, term string) string {
 	if end > len(text) {
 		end = len(text)
 	}
+	// a snippet that starts or stops mid-word reads like a glitch, so snap to spaces
+	if start > 0 {
+		if j := strings.IndexAny(text[start:end], " \n\t"); j >= 0 {
+			start += j + 1
+		}
+	}
+	if end < len(text) {
+		if j := strings.LastIndexAny(text[start:end], " \n\t"); j > 0 {
+			end = start + j
+		}
+	}
 	for start > 0 && !isRuneStart(text[start]) {
 		start--
 	}

@@ -4,6 +4,29 @@ Notes that are plain markdown files in a folder you own. Instant search, `[[back
 
 ![Writing a note: the list on the left, the markdown in the middle, the notes that link here on the right](docs/1-write.png)
 
+## Start here on Windows
+
+There is no ready-made download yet, so this is the build-once route. It takes about a minute and needs Go installed ([go.dev/dl](https://go.dev/dl/), the Windows installer).
+
+1. On the repository page, click the green **Code** button, then **Download ZIP**.
+2. Right-click the ZIP and choose **Extract All**. You get a folder named `inkwell-main`.
+3. Open that folder, hold **Shift** and right-click an empty part of it, then choose **Open PowerShell window here** (Windows 11: **Open in Terminal**).
+4. Build it once:
+
+   ```powershell
+   go build -o inkwell.exe .
+   ```
+
+5. Start it on a folder of notes:
+
+   ```powershell
+   .\inkwell.exe -dir notes -open
+   ```
+
+   The folder is created if it does not exist, and your browser opens the note list. Use any folder you like, for example `-dir $HOME\Documents\notes`.
+
+`Ctrl+K` searches, `Ctrl+S` saves now. To close it, stop the PowerShell window with `Ctrl+C`.
+
 ## What it does
 
 - **Your files stay yours.** Each note is a normal `.md` file. Open the folder in any editor, sync it with any tool, put it in git. inkwell picks up outside edits on the next look.
